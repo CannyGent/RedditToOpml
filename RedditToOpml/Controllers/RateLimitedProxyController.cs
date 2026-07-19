@@ -16,7 +16,7 @@ public class RateLimitedProxyController(RateLimitService rateLimitService) : Con
         Log.Information("Fetching rss from reddit for {subreddit}", subreddit);
         using var httpClient = new HttpClient();
         httpClient.DefaultRequestHeaders.Add("User-Agent", "freshrss-proxy (by /u/alephhelix)");
-        var url = $"https://www.reddit.com/r/{subreddit}/top.rss?t=week&limit=50";
+        var url = $"https://www.reddit.com/r/{subreddit}/top.rss?t=week&limit=50&feed=b68953d69af8a5a6e2bccb837d15fde8a65207bf&user=alephhelix";
         if (rateLimitService.Cache.TryGetValue(url, out string cached))
         {
             Log.Information("Cache hit - returning cached content");
@@ -27,7 +27,7 @@ public class RateLimitedProxyController(RateLimitService rateLimitService) : Con
         await rateLimitService.Gate.WaitAsync();
         try
         {
-            var wait = TimeSpan.FromSeconds(2) - (DateTime.UtcNow - rateLimitService.LastFetched);
+            var wait = TimeSpan.FromSeconds(5) - (DateTime.UtcNow - rateLimitService.LastFetched);
             if (wait > TimeSpan.Zero)
             {
                 Log.Information("Rate limiting for {delay}", wait);
