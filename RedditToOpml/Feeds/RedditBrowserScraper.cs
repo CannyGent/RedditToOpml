@@ -48,40 +48,9 @@ public sealed partial class RedditBrowserScraper(IOptions<RedditFeedOptions> opt
                     ParseRetryAfter(headers.GetValueOrDefault("retry-after"), clock.GetUtcNow()));
             if (!response.Ok)
                 throw new RedditCollectionException($"Reddit returned HTTP {response.Status}.", response.Status >= 500);
-            await page.WaitForFunctionAsync("""
-                () => {
-                    const count = document.querySelectorAll('shreddit-post').length;
-                    if (count === 0 && /blocked by network security|verify you are human|too many requests|access denied|you've been blocked/i.test(document.body.innerText))
-                        return true;
-                    const now = performance.now();
-                    const state = window.__redditFeedReadiness ??= { started: now, changed: now, count };
-                    if (count !== state.count) {
-                        state.count = count;
-                        state.changed = now;
-                    }
-                    return count > 0 && now - state.started >= 5000 && now - state.changed >= 2000;
-                }
-                """);
+            await WaitForListingAsync(page, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var result = await page.EvaluateAsync<BrowserListing>("""
-                () => ({
-                    Blocked: !document.querySelector('shreddit-post') &&
-                        /blocked by network security|verify you are human|too many requests|access denied|you've been blocked/i.test(document.body.innerText),
-                    Posts: [...document.querySelectorAll('shreddit-post')]
-                        .filter(p => !p.closest('shreddit-ad-post') && !p.hasAttribute('promoted') && !p.hasAttribute('is-ad'))
-                        .map(p => ({
-                            Id: p.getAttribute('id'),
-                            Title: p.getAttribute('post-title'),
-                            Permalink: p.getAttribute('permalink'),
-                            Published: p.querySelector('time[datetime]')?.getAttribute('datetime') || p.getAttribute('created-timestamp'),
-                            Author: p.getAttribute('author'),
-                            Body: p.querySelector('shreddit-post-text-body[slot="text-body"]')?.innerText ||
-                                p.querySelector('[slot="text-body"]')?.innerText || null,
-                            ContentUrl: p.getAttribute('content-href'),
-                            PostType: p.getAttribute('post-type') || 'text'
-                        }))
-                })
-                """);
+            var result = await page.EvaluateAsync<BrowserListing>(ListingExtractionScript);
             if (result.Blocked)
                 throw new RedditCollectionException("Reddit displayed an access challenge; manual review required.", true);
             if (result.Posts.Length == 0)
@@ -107,6 +76,66 @@ public sealed partial class RedditBrowserScraper(IOptions<RedditFeedOptions> opt
             }
         }
     }
+
+    internal static async Task WaitForListingAsync(IPage page, CancellationToken cancellationToken)
+    {
+        await page.WaitForFunctionAsync(ListingReadinessScript);
+        cancellationToken.ThrowIfCancellationRequested();
+        var count = await page.Locator("shreddit-post").CountAsync();
+        // Short initial renders can leave the first lazy-loaded batch below the viewport.
+        if (count is > 0 and < 25)
+        {
+            Log.Information("Only {Count} posts rendered; scrolling once to load the first listing batch", count);
+            await page.EvaluateAsync("""
+                () => {
+                    delete window.__redditFeedReadiness;
+                    const root = document.documentElement;
+                    if (root)
+                        window.scrollTo(0, root.scrollHeight);
+                }
+                """);
+            await page.WaitForFunctionAsync(ListingReadinessScript);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+    }
+
+    internal const string ListingReadinessScript = """
+        () => {
+            const body = document.body;
+            if (!body)
+                return false;
+            const count = document.querySelectorAll('shreddit-post').length;
+            if (count === 0 && /blocked by network security|verify you are human|too many requests|access denied|you've been blocked/i.test(body.innerText))
+                return true;
+            const now = performance.now();
+            const state = window.__redditFeedReadiness ??= { started: now, changed: now, count };
+            if (count !== state.count) {
+                state.count = count;
+                state.changed = now;
+            }
+            return count > 0 && now - state.started >= 5000 && now - state.changed >= 2000;
+        }
+        """;
+
+    internal const string ListingExtractionScript = """
+        () => ({
+            Blocked: !!document.body && !document.querySelector('shreddit-post') &&
+                /blocked by network security|verify you are human|too many requests|access denied|you've been blocked/i.test(document.body.innerText),
+            Posts: [...document.querySelectorAll('shreddit-post')]
+                .filter(p => !p.closest('shreddit-ad-post') && !p.hasAttribute('promoted') && !p.hasAttribute('is-ad'))
+                .map(p => ({
+                    Id: p.getAttribute('id'),
+                    Title: p.getAttribute('post-title'),
+                    Permalink: p.getAttribute('permalink'),
+                    Published: p.querySelector('time[datetime]')?.getAttribute('datetime') || p.getAttribute('created-timestamp'),
+                    Author: p.getAttribute('author'),
+                    Body: p.querySelector('shreddit-post-text-body[slot="text-body"]')?.innerText ||
+                        p.querySelector('[slot="text-body"]')?.innerText || null,
+                    ContentUrl: p.getAttribute('content-href'),
+                    PostType: p.getAttribute('post-type') || 'text'
+                }))
+        })
+        """;
 
     internal static TimeSpan? ParseRetryAfter(string? value, DateTimeOffset now)
     {
