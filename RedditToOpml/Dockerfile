@@ -1,9 +1,11 @@
 ﻿FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 
-# Install dependencies (ffmpeg, python3, curl, nodejs, npm) and yt-dlp binary
+# Chromium runs remotely; Playwright's CDP client needs no local browser install.
 USER root
 RUN apt-get update && \
     apt-get install -y curl && \
+    mkdir -p /app/Store /app/logs && \
+    chown "$APP_UID:$APP_UID" /app/Store /app/logs && \
     rm -rf /var/lib/apt/lists/*
 
 USER $APP_UID

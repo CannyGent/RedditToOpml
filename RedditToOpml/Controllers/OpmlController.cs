@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using RedditToOpml.Data;
 using System.Text;
+using RedditToOpml.Feeds;
 
 namespace RedditToOpml.Controllers;
 
@@ -50,8 +51,9 @@ public class OpmlController(Repository repository) : ControllerBase
             foreach (var subscription in categoryGroup.OrderBy(s => s.Subreddit))
             {
                 var subredditEscaped = XmlEncode(subscription.Subreddit);
-                //var rssUrl = XmlEncode($"https://www.reddit.com/{subscription.Subreddit}/top.rss?t=week&limit=50");
-                var rssUrl = XmlEncode($"https://redditopml.cannygent.com/rss/{subscription.Subreddit}");
+                var name = SubredditName.Normalize(subscription.Subreddit)
+                    ?? throw new InvalidDataException($"Invalid subscribed subreddit: {subscription.Subreddit}");
+                var rssUrl = XmlEncode($"https://redditopml.cannygent.com/rss/r/{name}");
                 sb.AppendLine($"      <outline type=\"rss\" text=\"Reddit {subredditEscaped}\" title=\"Reddit {subredditEscaped}\" xmlUrl=\"{rssUrl}\"/>");
             }
 

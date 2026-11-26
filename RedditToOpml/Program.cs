@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using RedditToOpml.Components;
 using RedditToOpml.Data;
+using RedditToOpml.Feeds;
 using Serilog;
 using Serilog.Events;
 
@@ -16,7 +17,20 @@ public class Program
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents();
         builder.Services.AddSingleton<Repository>();
-        builder.Services.AddSingleton<RateLimitService>();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddOptions<RedditFeedOptions>()
+            .Bind(builder.Configuration.GetSection("RedditFeeds"))
+            .ValidateDataAnnotations()
+            .Validate(o => Uri.TryCreate(o.CdpEndpoint, UriKind.Absolute, out var uri) &&
+                uri.Scheme is "http" or "https" or "ws" or "wss", "CdpEndpoint must be an absolute CDP URL.")
+            .Validate(o => o.MaximumNavigationDelaySeconds >= o.MinimumNavigationDelaySeconds,
+                "Maximum navigation delay must not be less than minimum navigation delay.")
+            .Validate(o => o.MaximumCooldownMinutes >= o.GlobalCooldownMinutes,
+                "Maximum cooldown must not be less than initial cooldown.")
+            .ValidateOnStart();
+        builder.Services.AddSingleton<FeedStore>();
+        builder.Services.AddSingleton<IRedditScraper, RedditBrowserScraper>();
+        builder.Services.AddHostedService<RedditFeedCollector>();
 
         var app = builder.Build();
         

@@ -12,6 +12,7 @@
             </div>
             <h1 class="hero-title">Reddit RSS Subscriptions</h1>
             <p class="hero-subtitle">Manage your subreddit subscriptions and organize them into categories for your RSS feed reader</p>
+            <p>Feeds contain new posts collected periodically. <a href="/api/feeds/status" target="_blank">Collection status</a></p>
         </div>
     </div>
 
@@ -29,7 +30,7 @@
     </div>
     
     <div class="download-section">
-        <a href="/opml" class="download-btn" target="_blank">
+        <a href="/api/opml" class="download-btn" target="_blank">
             <i class="fa-solid fa-download"></i>
             Download OPML
         </a>
@@ -72,12 +73,12 @@
                                 </select>
                             </div>
                             <div class="card-actions">
-                                <a href="https://www.reddit.com/@subscription.Subreddit"
+                                <a href="https://www.reddit.com/r/@RedditToOpml.Feeds.SubredditName.Normalize(subscription.Subreddit)"
                                    target="_blank"
                                    class="btn btn-outline-primary btn-sm">
                                     <i class="fa-solid fa-external-link-alt"></i> View
                                 </a>
-                                <a href="https://www.reddit.com/@subscription.Subreddit/.rss"
+                                <a href="/rss/r/@RedditToOpml.Feeds.SubredditName.Normalize(subscription.Subreddit)"
                                    target="_blank"
                                    class="btn btn-outline-secondary btn-sm">
                                     <i class="fa-solid fa-rss"></i> RSS

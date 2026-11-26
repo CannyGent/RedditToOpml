@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using RedditToOpml.Data;
 using Serilog;
+using RedditToOpml.Feeds;
 
 namespace RedditToOpml.Controllers;
 
@@ -16,6 +17,8 @@ public class SubredditsController(Repository repository) : ControllerBase
         {
             return BadRequest("Subreddits array is required");
         }
+        if (subreddits.Any(s => SubredditName.Normalize(s) is null))
+            return BadRequest("Each subreddit must be a valid name, optionally prefixed with r/.");
 
         var existingSubreddits = repository.Subscriptions.Select(s => s.Subreddit).ToHashSet();
         var newSubreddits = subreddits.ToHashSet();
