@@ -38,7 +38,7 @@ public sealed partial class RedditBrowserScraper(IOptions<RedditFeedOptions> opt
             page = await context.NewPageAsync();
             page.SetDefaultTimeout(20000);
             cancellationToken.ThrowIfCancellationRequested();
-            var response = await page.GotoAsync($"https://www.reddit.com/r/{name}/new/",
+            var response = await page.GotoAsync($"https://www.reddit.com/r/{name}/best/",
                 new() { WaitUntil = WaitUntilState.DOMContentLoaded, Timeout = options.Value.NavigationTimeoutSeconds * 1000 });
             if (response is null)
                 throw new RedditCollectionException("Reddit navigation returned no response.", true);

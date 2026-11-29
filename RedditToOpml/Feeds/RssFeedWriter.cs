@@ -14,9 +14,9 @@ public static class RssFeedWriter
         XNamespace content = "http://purl.org/rss/1.0/modules/content/";
         XNamespace dc = "http://purl.org/dc/elements/1.1/";
         var channel = new XElement("channel",
-            new XElement("title", $"Reddit r/{subreddit} - new posts"),
-            new XElement("link", $"https://www.reddit.com/r/{subreddit}/new/"),
-            new XElement("description", $"New posts from r/{subreddit}. Text may be a listing preview; open the discussion for the full post."),
+            new XElement("title", $"Reddit r/{subreddit} - best posts"),
+            new XElement("link", $"https://www.reddit.com/r/{subreddit}/best/"),
+            new XElement("description", $"Best posts from r/{subreddit}. Text may be a listing preview; open the discussion for the full post."),
             new XElement("ttl", refreshIntervalMinutes));
         if (snapshot.LastSuccess is { } updated)
             channel.Add(new XElement("lastBuildDate", updated.UtcDateTime.ToString("r", CultureInfo.InvariantCulture)));
